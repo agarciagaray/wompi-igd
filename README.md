@@ -1,91 +1,133 @@
 # API de cartera y pagos Wompi
 
-Proyecto de demostracion para consultar creditos desde IGD y generar pagos de cuota o de saldo total usando Wompi Web Checkout en Sandbox.
+![Python](https://img.shields.io/badge/Python-Backend-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-D71F00)
+![MariaDB](https://img.shields.io/badge/MariaDB-Persistence-003545?logo=mariadb&logoColor=white)
+![Wompi](https://img.shields.io/badge/Wompi-Colombia%20Sandbox-6C3DFF)
+![Frontend](https://img.shields.io/badge/Frontend-HTML%20%7C%20CSS%20%7C%20JavaScript-E34F26)
+![Tests](https://img.shields.io/badge/Tests-pytest-0A9EDC?logo=pytest&logoColor=white)
 
-> **Solo datos ficticios.** Esta demo no autentica a sus clientes. No la conectes a una base con informacion real ni uses llaves de produccion. Cloudflare Tunnel publica tambien los endpoints de consulta y creacion de pagos.
+> **Estado: demostración en Sandbox.** Permite consultar créditos desde IGD y crear intentos de pago de cuota o saldo total mediante Wompi Web Checkout. No tiene autenticación de clientes ni aplica recaudos al sistema contable. Usa únicamente datos ficticios y credenciales Sandbox.
 
-## Arquitectura
+## Contenido
+
+- [Resumen](#resumen)
+- [Tecnologías](#tecnologías)
+- [Arquitectura y flujo](#arquitectura-y-flujo)
+- [Requisitos y configuración](#requisitos-y-configuración)
+- [Ejecución local](#ejecución-local)
+- [API y Swagger](#api-y-swagger)
+- [Pruebas](#pruebas)
+- [Seguridad y alcance](#seguridad-y-alcance)
+- [Documentación del proyecto](#documentación-del-proyecto)
+
+## Resumen
+
+El backend consulta la vista `vista_cartera_pendiente` de IGD, calcula el importe en servidor y genera una URL firmada para Web Checkout. Los intentos, transacciones y eventos se registran en la base `brevecredito`. El frontend es una interfaz estática servida por FastAPI.
+
+La integración mantiene conexiones independientes para IGD y `brevecredito`. Las consultas a IGD son parametrizadas y de solo lectura; las escrituras de esta aplicación se limitan a sus tablas de pagos y auditoría en la base principal.
+
+## Tecnologías
+
+| Área | Tecnologías |
+|---|---|
+| Backend y API | Python, FastAPI, Pydantic, Uvicorn |
+| Acceso a datos | SQLAlchemy, PyMySQL, MariaDB |
+| Pagos | Wompi Colombia — Web Checkout Sandbox |
+| Frontend | HTML, CSS y JavaScript sin framework |
+| Pruebas | pytest, HTTPX y SQLite en memoria |
+| API interactiva | Swagger UI y ReDoc generados por FastAPI |
+
+## Arquitectura y flujo
 
 ```text
-app/
-  domain/                         Entidades, puertos y errores
-  application/                    Casos de uso
-  infrastructure/
-    adapters/persistence/igd/     Lectura SELECT de la vista IGD
-    adapters/persistence/brevecredito/
-                                    Intenciones, transacciones y auditoria
-    adapters/wompi/               Web Checkout y firma de integridad
-    security/                     Verificacion dinamica del webhook
-    web/                          API FastAPI, esquemas y servicios
-frontend/                         HTML, CSS y JavaScript sin frameworks
-tests/                            Pruebas unitarias, API y adaptadores SQLite
+Navegador
+   │
+   ├── Interfaz estática: /demo/
+   │
+   ▼
+FastAPI (/api/v1)
+   ├── IGD: SELECT a vista_cartera_pendiente
+   ├── brevecredito: intenciones, transacciones y eventos
+   └── Wompi: Web Checkout y recepción de webhooks
 ```
 
-Los motores SQLAlchemy de `IGD` y `brevecredito` se crean por separado. El adaptador IGD contiene solo consultas parametrizadas `SELECT` a `vista_cartera_pendiente`; no hay sesiones compartidas ni consultas cruzadas. Las escrituras de esta integracion se limitan a las tablas nuevas `wompi_payment_intents`, `wompi_transactions` y `wompi_webhook_events` en la base principal.
+1. El usuario consulta créditos asociados a una cédula.
+2. Al iniciar un pago, el backend vuelve a consultar el crédito y determina el monto para `CUOTA` o `TOTAL`.
+3. Persiste la intención, genera una referencia única y calcula la firma de integridad en el servidor.
+4. El navegador redirige al Web Checkout de Wompi.
+5. El webhook se verifica, se deduplica y se correlaciona con la intención y su monto/moneda.
+6. El retorno del navegador muestra el estado local; **no confirma por sí mismo el pago**.
 
-La demo registra y actualiza el estado de cada pago en `brevecredito`. **No modifica el saldo ni aplica el recaudo en el sistema contable del credito**: no se proporciono una tabla, procedimiento o API autorizada para contabilizar ese movimiento. Antes de produccion hay que definir e integrar esa operacion.
+La consulta de IGD usa las columnas `cedula`, `numero_credito`, `total_pendiente_general` y `saldo_total_calculado`. `CUOTA` utiliza `total_pendiente_general`; `TOTAL`, `saldo_total_calculado`.
 
-## Supuestos confirmados/configurados
+> **Supuesto por confirmar:** el código interpreta ambos importes de IGD como pesos COP y los convierte a centavos para Checkout. Confirma la unidad y el significado de los valores con el responsable de la fuente antes de usar cualquier dato real.
 
-- Vista IGD: `vista_cartera_pendiente`.
-- Columnas: `cedula`, `numero_credito`, `total_pendiente_general`, `saldo_total_calculado`.
-- `total_pendiente_general` se usa para la opcion `CUOTA`; `saldo_total_calculado` para `TOTAL`.
-- **Supuesto de unidades:** los dos importes de IGD estan expresados en pesos COP. La API los devuelve en pesos y convierte a centavos (`pesos * 100`) para la firma y Checkout. Confirma la unidad antes de usar datos distintos de los ficticios.
-- Principal `brevecredito`: host `167.86.114.40`, puerto `4309`, base `igdcreditonube_dev`. El usuario de BD debe completarse en `.env`.
-- Secundaria `IGD`: host `127.0.0.1`, puerto `3306`, base `dlyz`, usuario `igdamin`.
-- Wompi: Sandbox. El codigo rechaza credenciales que no correspondan a llaves Sandbox.
+## Requisitos y configuración
 
-## Instalacion en Windows
+- Windows y PowerShell (los comandos siguientes usan rutas de Windows).
+- Python disponible mediante el lanzador `py`.
+- Acceso y credenciales para las dos bases MariaDB del entorno de demostración.
+- Credenciales Wompi Colombia **Sandbox**.
 
-1. Crea el entorno e instala dependencias desde PowerShell:
+### 1. Crear entorno e instalar dependencias
 
-   ```powershell
-   py -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   python -m pip install -r requirements-dev.txt
-   Copy-Item .env.example .env
-   ```
+Desde la raíz del repositorio:
 
-2. Completa en `.env` las credenciales de ambas bases y las llaves de Wompi Sandbox. No pegues secretos en el repositorio. Usa para IGD un usuario MariaDB con permisos `SELECT` unicamente.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+```
 
-3. Inicia la API:
+### 2. Completar variables locales
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
+Configura en `.env` los valores correspondientes al entorno:
 
-4. Abre <http://127.0.0.1:8000/demo/>. La documentacion OpenAPI esta en <http://127.0.0.1:8000/docs>.
+| Grupo | Variables |
+|---|---|
+| Base principal | `BREVECREDITO_DB_HOST`, `BREVECREDITO_DB_PORT`, `BREVECREDITO_DB_NAME`, `BREVECREDITO_DB_USER`, `BREVECREDITO_DB_PASSWORD` |
+| Base IGD | `IGD_DB_HOST`, `IGD_DB_PORT`, `IGD_DB_NAME`, `IGD_DB_USER`, `IGD_DB_PASSWORD` |
+| Wompi Sandbox | `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`, `WOMPI_CHECKOUT_URL` |
+| Aplicación | `APP_BASE_URL`, `CORS_ORIGINS` |
 
-Al iniciar, la aplicacion crea las tres tablas de pagos/auditoria faltantes en `brevecredito` con `create_all`; no altera ni elimina tablas existentes. El usuario MariaDB principal necesita permisos para crear esas tablas e indices. No ejecutamos la app contra las bases compartidas: verifica conexion, permisos y nombres con tu `.env` antes de iniciar.
+Usa para IGD un usuario MariaDB con permisos de solo lectura. Mantén secretos fuera del repositorio y no compartas el archivo `.env`. Para Web Checkout, esta demo no solicita una llave privada de Wompi.
 
-## Variables de entorno
+Al iniciar, la aplicación utiliza `Base.metadata.create_all` para crear las tablas de pagos que falten en `brevecredito`. Esa base requiere permisos para crear tablas e índices. Verifica los hosts, permisos y nombres de base antes de conectar la aplicación; no se validó contra las bases compartidas.
 
-`.env.example` contiene los nombres y los valores no secretos conocidos:
+## Ejecución local
 
-- `BREVECREDITO_DB_HOST`, `BREVECREDITO_DB_PORT`, `BREVECREDITO_DB_NAME`, `BREVECREDITO_DB_USER`, `BREVECREDITO_DB_PASSWORD`
-- `IGD_DB_HOST`, `IGD_DB_PORT`, `IGD_DB_NAME`, `IGD_DB_USER`, `IGD_DB_PASSWORD`
-- `WOMPI_PUBLIC_KEY` (`pub_test_...`)
-- `WOMPI_INTEGRITY_SECRET` (`test_integrity_...`)
-- `WOMPI_EVENTS_SECRET` (`test_events_...`)
-- `WOMPI_CHECKOUT_URL` (por defecto, `https://checkout.wompi.co/p/`)
-- `APP_BASE_URL` y `CORS_ORIGINS`
+Inicia la API:
 
-Las llaves privadas de Wompi no se requieren para Web Checkout y no se solicitan.
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-## API
+| Recurso | URL local |
+|---|---|
+| Aplicación de demostración | <http://127.0.0.1:8000/demo/> |
+| Swagger UI | <http://127.0.0.1:8000/docs> |
+| ReDoc | <http://127.0.0.1:8000/redoc> |
+| Esquema OpenAPI | <http://127.0.0.1:8000/openapi.json> |
 
-Base: `/api/v1`.
+FastAPI genera Swagger y OpenAPI desde las rutas y esquemas del backend. No se utiliza Flasgger. También hay un [snapshot OpenAPI](./docs/backend/openapi.json) en la documentación; debe regenerarse cuando cambie el contrato de la API.
 
-| Metodo | Ruta | Uso |
+## API y Swagger
+
+Base de las rutas: `/api/v1`.
+
+| Método | Ruta | Descripción |
 |---|---|---|
-| `GET` | `/health` | Estado del proceso |
-| `GET` | `/clientes/{cedula}/creditos` | Lista creditos de la vista IGD |
-| `GET` | `/creditos/{credito_id}/resumen-pago?cedula=...` | Devuelve cuota y total, verificando cedula + numero de credito |
-| `POST` | `/creditos/{credito_id}/pagos` | Reconsulta IGD, persiste referencia unica y genera URL firmada de Checkout |
-| `GET` | `/pagos/{reference}` | Estado local actualizado por eventos firmados |
-| `POST` | `/webhooks/wompi` | Verifica y procesa `transaction.updated` |
+| `GET` | `/health` | Estado del proceso; no comprueba conexión con las bases de datos. |
+| `GET` | `/clientes/{cedula}/creditos` | Lista los créditos asociados a la cédula. |
+| `GET` | `/creditos/{credito_id}/resumen-pago?cedula=...` | Devuelve cuota y saldo, validando cédula y crédito. |
+| `POST` | `/creditos/{credito_id}/pagos` | Reconsulta IGD, persiste la intención y devuelve la URL de Checkout. |
+| `GET` | `/pagos/{reference}` | Consulta el estado local y las transacciones asociadas. |
+| `POST` | `/webhooks/wompi` | Verifica y procesa eventos recibidos de Wompi. |
 
-Ejemplo de creacion de pago:
+Ejemplo del cuerpo para crear un pago:
 
 ```json
 {
@@ -94,36 +136,7 @@ Ejemplo de creacion de pago:
 }
 ```
 
-`tipo_pago` acepta `CUOTA` o `TOTAL`. El frontend no envia monto, moneda, referencia ni firma. Un intento nuevo obtiene una referencia aleatoria distinta; las referencias se guardan antes de mostrar Checkout.
-
-## Flujo de pago
-
-1. La pagina solicita la cedula y lista creditos consultando IGD.
-2. Al seleccionar un credito, muestra los dos valores entregados por la vista.
-3. Al iniciar el pago, el backend vuelve a consultar cedula + numero de credito y determina el monto autorizado.
-4. Se genera una referencia unica, se guarda una intencion en `brevecredito` y se calcula la firma de integridad en servidor. La pagina redirige al Web Checkout de Wompi.
-5. El retorno del navegador solo muestra el estado local. No se toma como confirmacion.
-6. El webhook con firma valida se persiste una sola vez; la transaccion se correlaciona por referencia y se valida contra monto y moneda registrados.
-
-**Documentado por Wompi:** Web Checkout usa una referencia unica, `amount-in-cents`, `currency`, llave publica y `signature:integrity`; la firma de integridad es SHA-256 de referencia + monto en centavos + moneda + secreto de integridad. Wompi permite incluir `redirect-url`; su guia indica consultar el estado desde el backend y recomienda configurar webhooks.  
-**Documentado por Wompi:** la firma de eventos concatena, en el orden de `signature.properties`, los valores correspondientes de `data`, el `timestamp` y el secreto de eventos, y compara SHA-256 con `signature.checksum` o `X-Event-Checksum`. Los reintentos de eventos pueden ocurrir hasta tres veces durante 24 horas si el servidor no responde `200`.  
-**Recomendacion de arquitectura / ingenieria:** se deduplica cada evento firmado mediante checksum persistido, se evita degradar una transaccion ya aprobada y se guardan los eventos recibidos para auditoria. La guia revisada no establece una antiguedad maxima del timestamp; no se descartan eventos solo por edad.
-
-## Webhook con Cloudflare Tunnel
-
-La demo es publica con datos ficticios. Configura `APP_BASE_URL` con el hostname HTTPS que te asigne el tunel y reinicia la API:
-
-```powershell
-cloudflared tunnel --url http://127.0.0.1:8000
-```
-
-En el Dashboard Wompi, ambiente **Sandbox**, registra:
-
-```text
-https://<hostname-del-tunel>/api/v1/webhooks/wompi
-```
-
-Configura en la misma cuenta Sandbox el secreto `test_events_...` en `WOMPI_EVENTS_SECRET`. La URL del tunel temporal cambia al reiniciarlo. CORS solo permite los origenes locales configurados; la pagina servida bajo `/demo/` comparte origen con la API.
+`tipo_pago` admite `CUOTA` o `TOTAL`. El navegador no envía el monto, la referencia ni la firma. Consulta [ENDPOINTS.md](./docs/backend/ENDPOINTS.md) o abre Swagger UI para ver los esquemas y respuestas.
 
 ## Pruebas
 
@@ -131,23 +144,38 @@ Configura en la misma cuenta Sandbox el secreto `test_events_...` en `WOMPI_EVEN
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Las pruebas usan SQLite en memoria y mocks; no acceden a MariaDB ni llaman a Wompi. Cubren la firma oficial de integridad, propiedades dinamicas de eventos, checksum por header, firma invalida, montos de IGD, creacion de Checkout, persistencia, monto/moneda y webhook duplicado.
+La suite usa SQLite en memoria y mocks; no accede a MariaDB ni llama a Wompi. Cubre, entre otros casos, las firmas, validación de importes, creación de Checkout, persistencia, eventos duplicados y correlación de monto/moneda.
 
-## Seguridad y paso a produccion
+## Seguridad y alcance
 
-- La demo no tiene autenticacion porque se confirmo unicamente el uso publico con datos ficticios. CORS no es autenticacion.
-- No habilites este proyecto con datos reales ni llaves de produccion. Para clientes reales integra el mecanismo de identidad/autorizacion de tu aplicacion y limita por usuario la consulta del credito.
-- Separa el endpoint de webhook y configura HTTPS; conserva el secreto de eventos solo en servidor.
-- Revisa los permisos de DB: IGD solo `SELECT`; `brevecredito` con privilegio minimo para las tres tablas de esta integracion.
-- Define una migracion formal antes de despliegues productivos; el `create_all` automatico es para esta demo.
-- Define una politica de retencion y acceso para `wompi_webhook_events`: el payload firmado puede contener datos personales.
-- Define el procedimiento autorizado que aplica el recaudo al credito y concilia discrepancias, pagos pendientes y eventos fuera de orden.
-- Verifica que los importes de IGD esten en pesos COP y que el valor total represente el total vigente a cobrar.
-- Prueba Sandbox y callbacks duplicados antes de operar. Usa llaves y URL de eventos diferentes para cada ambiente.
+> [!WARNING]
+> Este proyecto no está listo para producción. No lo conectes a datos reales ni uses llaves productivas.
 
-### Fuentes oficiales consultadas (16 de diciembre de 2026)
+- No hay autenticación ni autorización. CORS no protege la API frente a llamadas directas.
+- La consulta y el estado de pagos no están restringidos a una identidad de cliente.
+- La aplicación no contabiliza el recaudo en el crédito ni reconcilia automáticamente transacciones con Wompi.
+- Antes de producción se requieren controles de identidad, permisos mínimos, migraciones formales, conciliación y recuperación, y una política de retención para los webhooks.
+- Si expones la demo con un túnel, sus endpoints también quedan públicos. Hazlo únicamente con datos ficticios y Sandbox.
+- Usa credenciales diferentes por ambiente y verifica la unidad y vigencia de los importes de IGD.
 
-- [Widget & Checkout Web](https://docs.wompi.co/docs/colombia/widget-checkout-web/)
+Para recibir eventos durante una prueba local, configura `APP_BASE_URL` con el host HTTPS temporal y crea un túnel:
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:8000
+```
+
+Registra en el Dashboard de Wompi Sandbox la URL `https://<hostname-del-tunel>/api/v1/webhooks/wompi` y configura el secreto correspondiente en `WOMPI_EVENTS_SECRET`. El hostname temporal puede cambiar al reiniciar el túnel.
+
+## Documentación del proyecto
+
+- Backend: [arquitectura](./docs/backend/ARCHITECTURE.md), [historial técnico](./docs/backend/HISTORIAL_TECNICO.md), [endpoints](./docs/backend/ENDPOINTS.md) y [reporte de seguridad](./docs/backend/REPORTE_SEGURIDAD.md).
+- Frontend: [README](./frontend/docs/README.md), [arquitectura](./frontend/docs/ARCHITECTURE.md), [historial técnico](./frontend/docs/HISTORIAL_TECNICO.md), [endpoints consumidos](./frontend/docs/ENDPOINTS.md) y [reporte de seguridad](./frontend/docs/REPORTE_SEGURIDAD.md).
+
+### Referencias oficiales de Wompi
+
+Consultadas el 16 de diciembre de 2026:
+
+- [Widget y Checkout Web](https://docs.wompi.co/docs/colombia/widget-checkout-web/)
 - [Eventos](https://docs.wompi.co/docs/colombia/eventos/)
 - [Transacciones](https://docs.wompi.co/docs/colombia/transacciones/)
 - [Ambientes y llaves](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/)
