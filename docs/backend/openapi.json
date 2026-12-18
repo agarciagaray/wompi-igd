@@ -1,0 +1,536 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API de pagos de credito",
+    "description": "Consulta de cartera de solo lectura y flujo de pago de demostracion con Wompi Sandbox.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Estado del servicio",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clientes/{cedula}/creditos": {
+      "get": {
+        "tags": [
+          "creditos"
+        ],
+        "summary": "Consultar creditos asociados a una cedula",
+        "operationId": "list_credits_api_v1_clientes__cedula__creditos_get",
+        "parameters": [
+          {
+            "name": "cedula",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{5,15}$",
+              "title": "Cedula"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista vacia si no hay creditos asociados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creditos/{credito_id}/resumen-pago": {
+      "get": {
+        "tags": [
+          "creditos"
+        ],
+        "summary": "Consultar los valores para pagar un credito",
+        "description": "La cuota usa total_pendiente_general y el pago total usa saldo_total_calculado. Se consulta IGD con cedula y numero_credito.",
+        "operationId": "get_payment_summary_api_v1_creditos__credito_id__resumen_pago_get",
+        "parameters": [
+          {
+            "name": "credito_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Credito Id"
+            }
+          },
+          {
+            "name": "cedula",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{5,15}$",
+              "title": "Cedula"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/creditos/{credito_id}/pagos": {
+      "post": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Crear un intento de pago y obtener el Web Checkout",
+        "description": "El importe se vuelve a consultar en IGD en el servidor. El navegador nunca decide el monto ni la firma.",
+        "operationId": "create_payment_api_v1_creditos__credito_id__pagos_post",
+        "parameters": [
+          {
+            "name": "credito_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Credito Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Intento persistido; redirigir al checkout_url.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePaymentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Credito no encontrado para la cedula indicada."
+          },
+          "503": {
+            "description": "Configuracion de Wompi Sandbox incompleta."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pagos/{reference}": {
+      "get": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Consultar estado local de una referencia",
+        "description": "Este estado cambia al recibir un webhook firmado. El retorno del navegador no confirma por si solo que el pago fue aprobado.",
+        "operationId": "payment_status_api_v1_pagos__reference__get",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/wompi": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Recibir y validar eventos de Wompi",
+        "operationId": "wompi_webhook_api_v1_webhooks_wompi_post",
+        "responses": {
+          "200": {
+            "description": "Evento valido recibido o ya procesado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Wompi Webhook Api V1 Webhooks Wompi Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Firma invalida."
+          },
+          "503": {
+            "description": "Secreto de eventos no configurado."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreatePaymentRequest": {
+        "properties": {
+          "cedula": {
+            "type": "string",
+            "pattern": "^[0-9]{5,15}$",
+            "title": "Cedula",
+            "examples": [
+              "1000000001"
+            ]
+          },
+          "tipo_pago": {
+            "type": "string",
+            "enum": [
+              "CUOTA",
+              "TOTAL"
+            ],
+            "title": "Tipo Pago",
+            "description": "CUOTA cobra total_pendiente_general; TOTAL cobra saldo_total_calculado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "cedula",
+          "tipo_pago"
+        ],
+        "title": "CreatePaymentRequest"
+      },
+      "CreatePaymentResponse": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "amount_in_cents": {
+            "type": "integer",
+            "title": "Amount In Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "checkout_url": {
+            "type": "string",
+            "title": "Checkout Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "amount_in_cents",
+          "currency",
+          "checkout_url"
+        ],
+        "title": "CreatePaymentResponse"
+      },
+      "CreditListResponse": {
+        "properties": {
+          "creditos": {
+            "items": {
+              "$ref": "#/components/schemas/CreditResponse"
+            },
+            "type": "array",
+            "title": "Creditos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creditos"
+        ],
+        "title": "CreditListResponse"
+      },
+      "CreditResponse": {
+        "properties": {
+          "numero_credito": {
+            "type": "string",
+            "title": "Numero Credito",
+            "examples": [
+              "CR-000123"
+            ]
+          },
+          "cuota_pendiente": {
+            "type": "string",
+            "title": "Cuota Pendiente",
+            "examples": [
+              "385409"
+            ]
+          },
+          "saldo_total": {
+            "type": "string",
+            "title": "Saldo Total",
+            "examples": [
+              "2312454"
+            ]
+          },
+          "moneda": {
+            "type": "string",
+            "title": "Moneda",
+            "default": "COP"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero_credito",
+          "cuota_pendiente",
+          "saldo_total"
+        ],
+        "title": "CreditResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "PaymentStatusResponse": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "numero_credito": {
+            "type": "string",
+            "title": "Numero Credito"
+          },
+          "tipo_pago": {
+            "type": "string",
+            "title": "Tipo Pago"
+          },
+          "amount_in_cents": {
+            "type": "integer",
+            "title": "Amount In Cents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentTransactionResponse"
+            },
+            "type": "array",
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "numero_credito",
+          "tipo_pago",
+          "amount_in_cents",
+          "currency",
+          "status",
+          "transactions"
+        ],
+        "title": "PaymentStatusResponse"
+      },
+      "PaymentSummaryResponse": {
+        "properties": {
+          "numero_credito": {
+            "type": "string",
+            "title": "Numero Credito"
+          },
+          "cuota_a_pagar": {
+            "type": "string",
+            "title": "Cuota A Pagar"
+          },
+          "total_para_pagar_credito": {
+            "type": "string",
+            "title": "Total Para Pagar Credito"
+          },
+          "moneda": {
+            "type": "string",
+            "title": "Moneda",
+            "default": "COP"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero_credito",
+          "cuota_a_pagar",
+          "total_para_pagar_credito"
+        ],
+        "title": "PaymentSummaryResponse"
+      },
+      "PaymentTransactionResponse": {
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "title": "Transaction Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "payment_method_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "status"
+        ],
+        "title": "PaymentTransactionResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

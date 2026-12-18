@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Demostracion local de pagos de credito con Wompi Sandbox">
+    <title>Pago de credito · Wompi Sandbox</title>
+    <link rel="stylesheet" href="/demo/styles.css">
+  </head>
+  <body>
+    <main class="container">
+      <header class="page-header">
+        <p class="eyebrow">Wompi · Sandbox</p>
+        <h1>Pago de credito</h1>
+        <p class="muted">Demo publica solo para datos ficticios. No ingresar informacion de clientes reales.</p>
+      </header>
+
+      <section id="return-panel" class="panel hidden" aria-live="polite">
+        <h2>Estado del pago</h2>
+        <p id="return-message">El retorno desde Wompi no confirma el pago. La confirmacion llega por webhook.</p>
+        <button id="refresh-status" class="button secondary" type="button">Consultar estado registrado</button>
+      </section>
+
+      <section id="lookup-panel" class="panel">
+        <form id="lookup-form">
+          <label for="cedula">Cedula</label>
+          <div class="form-row">
+            <input id="cedula" name="cedula" inputmode="numeric" autocomplete="off"
+              pattern="[0-9]{5,15}" minlength="5" maxlength="15" required>
+            <button id="lookup-button" class="button" type="submit">Consultar creditos</button>
+          </div>
+        </form>
+        <p id="lookup-message" class="message" role="status" aria-live="polite"></p>
+
+        <div id="credit-controls" class="hidden">
+          <label for="credit-select">Credito</label>
+          <select id="credit-select"></select>
+          <div id="summary" class="summary hidden">
+            <p><span>Cuota a pagar</span><strong id="installment-amount"></strong></p>
+            <p><span>Total para pagar el credito</span><strong id="total-amount"></strong></p>
+            <label for="payment-type">Valor a pagar</label>
+            <select id="payment-type">
+              <option value="CUOTA">Pagar cuota</option>
+              <option value="TOTAL">Pagar todo el credito</option>
+            </select>
+            <button id="pay-button" class="button" type="button">Continuar a Wompi</button>
+          </div>
+        </div>
+      </section>
+      <footer><a href="/docs" target="_blank" rel="noreferrer">Documentacion de la API</a></footer>
+    </main>
+    <script src="/demo/app.js" defer></script>
+  </body>
+</html>

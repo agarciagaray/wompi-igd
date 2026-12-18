@@ -1,0 +1,141 @@
+# ==============================================================================
+# PROYECTO: wompi-igd
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Entornos Virtuales y Gestores de Paquetes
+# ------------------------------------------------------------------------------
+# Directorios de entornos virtuales creados por venv, virtualenv, uv, pipenv, etc.
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.md/
+.obsidian/
+.blackbox/
+.blackbox/skills/
+
+# ------------------------------------------------------------------------------
+# 2. Archivos de Entorno y Secretos (¡CRÍTICO: NUNCA SUBIR AL REP!)
+# ------------------------------------------------------------------------------
+# Nunca compartas credenciales, tokens, claves secretas o conexiones a bases de datos.
+.env
+.env.local
+.env.*.local
+.env.development
+.env.test
+.env.production
+*.pem
+*.key
+
+# ------------------------------------------------------------------------------
+# 3. Caché y Archivos Compilados de Python
+# ------------------------------------------------------------------------------
+# Archivos autogenerados por el intérprete para mejorar rendimiento.
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ------------------------------------------------------------------------------
+# 4. Herramientas de Desarrollo, Linting y Testing
+# ------------------------------------------------------------------------------
+# Información de pruebas, cobertura y caché de análisis estático (Ruff, MyPy).
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+
+# ------------------------------------------------------------------------------
+# 5. Bases de Datos Locales y Archivos Subidos (Uploads)
+# ------------------------------------------------------------------------------
+# Evita subir DBs locales (SQLite) o los archivos adjuntos por usuarios subidos en pruebas.
+*.sqlite3
+*.db
+uploads/
+media/
+/tmp/
+
+# ------------------------------------------------------------------------------
+# 6. Empaquetado, Compilación y Distribución
+# ------------------------------------------------------------------------------
+# Carpetas generadas al compilar binarios o preparar la distribución a PyPI.
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ------------------------------------------------------------------------------
+# 7. Configuración de IDEs y Editores de Código
+# ------------------------------------------------------------------------------
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# IntelliJ / PyCharm (JetBrains)
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# AI
+.azure/*
+.idea/*
+.kilo/*
+.kiro/*
+.qodo/*
+.opencode/*
+graphify-out/
+
+# ------------------------------------------------------------------------------
+# 8. Archivos de Sistema Operativo
+# ------------------------------------------------------------------------------
+# Generados automáticamente por macOS y Windows al explorar carpetas.
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+
+# DOCKER
+docker/
+Dockerfile
+docker-compose.yml
+entrypoint.sh
+notas.txt
+
+generated_pdfs/
+templates/index.html
+pdf_coordinate_editor/
+
+logs/
